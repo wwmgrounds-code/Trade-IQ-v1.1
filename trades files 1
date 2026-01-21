@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="IQ Engine - Professional Construction Quote Estimator">
+    <title>IQ Engine - Construction Estimator</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- iOS Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="IQ Engine">
+    
+    <!-- Icons -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏗️</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏗️</text></svg>">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        /* Add PWA-specific styles */
+        @media all and (display-mode: standalone) {
+            body {
+                padding-top: env(safe-area-inset-top);
+                padding-bottom: env(safe-area-inset-bottom);
+                padding-left: env(safe-area-inset-left);
+                padding-right: env(safe-area-inset-right);
+            }
+            
+            .pwa-header {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 60px;
+                background: var(--primary);
+                color: white;
+                display: flex;
+                align-items: center;
+                padding: 0 20px;
+                z-index: 1000;
+            }
+            
+            .main-content {
+                margin-top: 60px;
+            }
+            
+            .install-btn {
+                display: none !important;
+            }
+        }
+
+        .install-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .install-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+        }
+
+        .install-btn .icon {
+            font-size: 20px;
+        }
+
+        /* Snackbar for PWA messages */
+        .snackbar {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1001;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 14px;
+        }
+
+        .snackbar.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+
+        @keyframes fadein {
+            from {bottom: 0; opacity: 0;}
+            to {bottom: 30px; opacity: 1;}
+        }
+
+        @keyframes fadeout {
+            from {bottom: 30px; opacity: 1;}
+            to {bottom: 0; opacity: 0;}
+        }
+
+        /* Offline indicator */
+        .offline-indicator {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: #ef4444;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            display: none;
+            z-index: 1000;
+        }
+
+        .offline-indicator.show {
+            display: block;
+        }
+
+        /* Keep all your existing styles from the original code */
+        :root { --primary: #0f172a; --accent: #2563eb; --gold: #fbbf24; --bg: #ffffff; --text: #334155; --border: #e2e8f0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background: var(--bg); margin: 0; padding: 10px; color: var(--text); }
+        .app-container { max-width: 1200px; margin: auto; display: flex; flex-direction: column; gap: 20px; }
+        @media (min-width: 1024px) { .app-container { display: grid; grid-template-columns: 1fr 380px; padding: 20px; } }
+       
+        .card { background: #fff; padding: 20px; border-radius: 16px; border: 1px solid var(--border); margin-bottom: 15px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .card h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin: 0 0 15px 0; border-bottom: 1px solid #f1f5f9; padding-bottom: 5px; }
+       
+        label { display: block; font-size: 10px; font-weight: 700; margin-bottom: 4px; color: var(--primary); text-transform: uppercase; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; margin-bottom: 10px; box-sizing: border-box; }
+
+        .logo-box { border: 2px dashed #cbd5e1; padding: 20px; border-radius: 10px; text-align: center; margin-bottom: 15px; cursor: pointer; background: #f8fafc; }
+        .mode-nav { display: flex; background: #f1f5f9; padding: 4px; border-radius: 12px; width: 320px; margin-bottom: 15px; }
+        .mode-btn { flex: 1; border: none; padding: 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; color: #64748b; background: transparent; }
+        .mode-btn.active { background: white; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+
+        .summary-box { background: var(--primary); color: white; padding: 25px; border-radius: 20px; position: sticky; top: 20px; }
+        .sum-total { font-size: 32px; font-weight: 800; color: var(--gold); border-top: 1px solid #334155; margin-top: 15px; padding-top: 15px; }
+
+        .stage-container { margin-bottom: 20px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+        .stage-header { background: #f8fafc; padding: 10px 15px; font-weight: 800; display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid var(--border); }
+       
+        .item-table { width: 100%; border-collapse: collapse; }
+        .item-row-main { border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+        .item-table td { padding: 12px 15px; }
+        .td-prog { font-size: 11px; color: #64748b; text-align: center; }
+        .td-price { font-weight: 700; text-align: right; font-size: 13px; }
+
+        .sub-breakdown-area { background: #f8fafc; padding: 15px; display: none; border-bottom: 2px solid #e2e8f0; }
+        .sub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .sub-input-group label { font-size: 9px; color: #64748b; }
+        .sub-field { padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11px; }
+
+        .btn { cursor: pointer; border: none; padding: 14px; font-weight: 700; border-radius: 10px; text-transform: uppercase; width: 100%; transition: 0.2s; margin-bottom: 10px; }
+        .btn-add { background: var(--accent); color: white; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .del-btn { background: #fee2e2; color: #ef4444; border: none; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        
+        .brand-title { 
+            font-size: 32px; 
+            font-weight: 900; 
+            color: var(--primary); 
+            margin: 0; 
+            padding: 20px 0 10px 0;
+        }
+        
+        .brand-title span { 
+            color: var(--accent); 
+            background: linear-gradient(45deg, #2563eb, #4f46e5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+    <!-- PWA Header for standalone mode -->
+    <div class="pwa-header" style="display: none;">
+        <h1 style="margin: 0; font-size: 18px;">IQ ENGINE</h1>
+    </div>
+
+    <!-- Offline indicator -->
+    <div class="offline-indicator" id="offlineIndicator">OFFLINE</div>
+
+    <!-- Install button -->
+    <button class="install-btn" id="installButton" style="display: none;">
+        <span class="icon">⬇️</span> Install App
+    </button>
+
+    <!-- Snackbar for messages -->
+    <div class="snackbar" id="snackbar"></div>
+
+    <div class="app-container">
+        <div class="main-content">
+            <div class="header-area">
+                <h1 class="brand-title">IQ <span>ENGINE</span></h1>
+                <div class="mode-nav">
+                    <button class="mode-btn active" id="btnClient" onclick="setMode('client')">HOMEOWNER</button>
+                    <button class="mode-btn" id="btnTrade" onclick="setMode('trade')">PRO TRADE</button>
+                </div>
+            </div>
+
+            <!-- Rest of your HTML content (unchanged) -->
+            <div class="card" id="tradeBranding" style="display:none;">
+                <h3>1. Trade Personalisation & Business Details</h3>
+                <div class="logo-box" onclick="document.getElementById('logoUpload').click()">
+                    <span id="logoStatus">Click to Upload Business Logo</span>
+                    <input type="file" id="logoUpload" hidden onchange="handleLogo(this)">
+                </div>
+                <input type="text" id="bizName" placeholder="Business Name">
+                <div class="grid-2">
+                    <input type="text" id="bizPhone" placeholder="Phone">
+                    <input type="text" id="bizEmail" placeholder="Email">
+                </div>
+                <textarea id="bizAddr" rows="2" placeholder="Address"></textarea>
+            </div>
+
+            <div class="card">
+                <h3>2. Project Identity</h3>
+                <div class="grid-2">
+                    <input type="text" id="custName" placeholder="Client Name">
+                    <input type="text" id="custEmail" placeholder="Client Email">
+                </div>
+                <textarea id="projAddr" rows="2" placeholder="Full Site Address"></textarea>
+            </div>
+
+            <div class="card">
+                <h3>3. Structural (Wall Removal & Steels)</h3>
+                <div class="grid-2">
+                    <select id="demoWallType">
+                        <option value="Internal Load Bearing">Internal Wall</option>
+                        <option value="External Cavity">External Wall</option>
+                    </select>
+                    <input type="number" id="steelSpan" value="3.0" step="0.1">
+                </div>
+                <select id="steelSection">
+                    <option value="RSJ 203x133x30 UB">RSJ 203x133x30 UB</option>
+                    <option value="UC 152x152x23 Column">UC 152x152x23 Column</option>
+                </select>
+                <button class="btn btn-add" onclick="addStructuralWork()">Add Structural Items</button>
+            </div>
+
+            <div class="card" style="border: 2px solid var(--accent); background: #f8faff;">
+                <h3>4. Smart Setup ($m^2$ Auto-Build Engine)</h3>
+                <div class="grid-2">
+                    <input type="number" id="autoRate" value="2700" placeholder="£ Rate per m²">
+                    <input type="number" id="autoL" placeholder="Length (m)" value="6">
+                </div>
+                <div class="grid-2">
+                    <input type="number" id="autoW" placeholder="Width (m)" value="4">
+                    <button class="btn btn-add" onclick="runSmartSetup()">Generate Project</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>5. Windows, Doors & Skylights</h3>
+                <div class="grid-2">
+                    <select id="winMat">
+                        <option value="uPVC">uPVC</option>
+                        <option value="Aluminium">Aluminium</option>
+                    </select>
+                    <input type="number" id="winQty" value="1" min="1">
+                </div>
+                <button class="btn btn-add" onclick="addWindows()">Add Window(s)</button>
+                <hr style="margin:15px 0; opacity:0.1;">
+                <div class="grid-2">
+                    <select id="biSize">
+                        <option value="3000mm (3 Panel)">Bifold 3000mm</option>
+                        <option value="4200mm (4 Panel)">Bifold 4200mm</option>
+                    </select>
+                    <button class="btn btn-add" style="background:#4f46e5" onclick="addBifold()">Add Bifold</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>6. Roofing Construction Specialist</h3>
+                <div class="grid-2">
+                    <select id="roofTypeSelect">
+                        <option value="Pitched - Concrete Tile">Pitched - Concrete Tile</option>
+                        <option value="Pitched - Natural Slate">Pitched - Natural Slate</option>
+                        <option value="Flat Roof - GRP Fibreglass">Flat Roof - GRP Fibreglass</option>
+                        <option value="Flat Roof - EPDM Rubber">Flat Roof - EPDM Rubber</option>
+                    </select>
+                    <input type="number" id="roofM2" placeholder="Roof Area (m²)" value="24">
+                </div>
+                <button class="btn btn-add" style="background:#0f172a" onclick="addRoofing()">Add Roof</button>
+            </div>
+
+            <div id="quoteDisplay"></div>
+
+            <div class="card" style="border: 1px solid var(--accent); background: #f0f7ff;">
+                <h3>7. Manual Entry & Material Library</h3>
+                <div class="grid-2">
+                    <select id="inputType" onchange="updateLibrary()">
+                        <option value="Labour">Labour Rates</option>
+                        <option value="Material">Material Costs</option>
+                        <option value="Hire">Plant & Hire</option>
+                    </select>
+                    <select id="librarySelect" onchange="applyLibraryItem()"></select>
+                </div>
+                <button class="btn btn-add" style="margin-top:10px; background:#10b981;" onclick="addItem()">+ Add Blank Line</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="summary-box">
+                <h3>Summary</h3>
+                <div id="timelineDisplay" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:8px; margin-bottom:15px; font-weight:700; color:var(--gold);">Est: 0 Labour Days</div>
+                <label style="color:#94a3b8">Markup (%)</label>
+                <input type="number" id="markupInput" value="20" oninput="render()" style="background:#1e293b; color:white; border:none; margin-bottom:10px; width:100%; padding:10px;">
+                <label style="color:#94a3b8">Add VAT (20%)</label>
+                <select id="vatToggle" onchange="render()" style="background:#1e293b; color:white; border:none; margin-bottom:15px; width:100%; padding:10px;">
+                    <option value="no">Excl. VAT</option>
+                    <option value="yes">Incl. VAT</option>
+                </select>
+                <div class="sum-total"><span id="grandTotal">£0.00</span></div>
+                <div id="homeownerActions">
+                    <button class="btn" style="background:#6366f1; color:white;" onclick="generatePDF()">Download Pro PDF</button>
+                    <button class="btn" style="background:#059669; color:white;" onclick="emailWWM('analysis')">Request Pro Analysis</button>
+                </div>
+                <div id="tradeActions" style="display:none;">
+                    <button class="btn" style="background:#6366f1; color:white;" onclick="generatePDF()">Download Pro PDF</button>
+                    <button class="btn" style="background:#4f46e5; color:white;" onclick="emailWWM('customer')">Send to Customer</button>
+                    <button class="btn" style="background:var(--accent); color:white;" onclick="emailWWM('subs')">Get Subs & Materials</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('service-worker.js')
+                .then(function(registration) {
+                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                })
+                .catch(function(err) {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+        });
+    }
+
+    // PWA Install Prompt
+    let deferredPrompt;
+    const installButton = document.getElementById('installButton');
+    
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installButton.style.display = 'flex';
+        
+        installButton.addEventListener('click', () => {
+            installButton.style.display = 'none';
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    showSnackbar('App installed successfully! 🎉');
+                }
+                deferredPrompt = null;
+            });
+        });
+    });
+
+    // Check if app is already installed
+    window.addEventListener('appinstalled', () => {
+        installButton.style.display = 'none';
+        showSnackbar('IQ Engine installed successfully!');
+    });
+
+    // Show/hide PWA header in standalone mode
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+        document.querySelector('.pwa-header').style.display = 'flex';
+    }
+
+    // Offline detection
+    window.addEventListener('online', () => {
+        document.getElementById('offlineIndicator').classList.remove('show');
+    });
+
+    window.addEventListener('offline', () => {
+        document.getElementById('offlineIndicator').classList.add('show');
+    });
+
+    // Snackbar function
+    function showSnackbar(message) {
+        const snackbar = document.getElementById('snackbar');
+        snackbar.textContent = message;
+        snackbar.className = 'snackbar show';
+        setTimeout(() => {
+            snackbar.className = snackbar.className.replace('show', '');
+        }, 3000);
+    }
+
+    // Your original JavaScript code (unchanged, except for the domain check removal/modification)
+    // Remove or modify the domain check to allow PWA installation
+    (function() {
+        // Allow all domains for PWA
+        const isLocal = window.location.protocol === 'file:';
+        const currentHost = window.location.hostname.toLowerCase();
+        
+        // Optional: Keep a minimal check but don't block
+        const validSources = ['watson-builders', 'wix', 'editor', 'localhost', '127.0.0.1'];
+        const isValid = validSources.some(src => currentHost.includes(src));
+        
+        if (!isValid && !isLocal && currentHost !== '') {
+            // Just log warning, don't block
+            console.warn("Domain not in whitelist, but allowing for PWA");
+        }
+    })();
+
+    // Rest of your original JavaScript functions...
+    let projectStages = {};
+    const adminEmail = "wwmgrounds@gmail.com";
+    let logoBase64 = null;
+   
+    const libraries = {
+        Labour: [["Bricklayer", 230], ["Carpenter", 220], ["Labourer", 150], ["Plasterer", 240], ["Electrician", 280], ["Plumber", 280], ["Roofer", 230], ["Groundworker", 190], ["Painter", 180], ["Tiler", 220]],
+        Material: [["C35 Concrete (m3)", 145], ["Facing Bricks (1k)", 950], ["150mm PIR (m2)", 38], ["RSJ Steel (m)", 185], ["18mm OSB3", 22], ["Sand Bulk", 65], ["Cement Bag", 8.50], ["DPM Roll", 62], ["Wall Ties", 45], ["Multi Finish", 11.50]],
+        Hire: [["8yd Skip", 340], ["1.5T Digger", 125], ["Genie Lift", 140], ["Scaffold Standard", 480], ["Wacker Plate", 35], ["Concrete Pump", 550], ["Site Toilet", 40], ["Fencing Panel", 15], ["Grab Lorry", 280], ["Dehumidifier", 45]]
+    };
+
+    function setMode(mode) {
+        const isTrade = mode === 'trade';
+        document.getElementById('tradeBranding').style.display = isTrade ? 'block' : 'none';
+        document.getElementById('tradeActions').style.display = isTrade ? 'block' : 'none';
+        document.getElementById('homeownerActions').style.display = isTrade ? 'none' : 'block';
+        document.getElementById('btnTrade').classList.toggle('active', isTrade);
+        document.getElementById('btnClient').classList.toggle('active', !isTrade);
+    }
+
+    function handleLogo(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => { logoBase64 = e.target.result; document.getElementById('logoStatus').innerText = "Logo Loaded ✅"; };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function runSmartSetup() {
+        const L = parseFloat(document.getElementById('autoL').value) || 0;
+        const W = parseFloat(document.getElementById('autoW').value) || 0;
+        const area = L * W;
+        const rate = parseFloat(document.getElementById('autoRate').value);
+        const budget = area * rate;
+        projectStages = {};
+
+        const scale = (baseDays) => Math.ceil(baseDays * (1 + ((area - 15) / 30)));
+
+        const sub = (stage, desc, matPercent, baseDays) => {
+            if (!projectStages[stage]) projectStages[stage] = [];
+            const totalStageBudget = budget * matPercent;
+            const scaledDays = scale(baseDays);
+            const laborCost = 160 * 2 * scaledDays;
+            const finalMatCost = totalStageBudget - laborCost;
+
+            projectStages[stage].push({
+                id: Math.random().toString(36).substr(2,9),
+                desc: desc,
+                matCost: finalMatCost > 0 ? finalMatCost : 500,
+                opDayRate: 160,
+                ops: 2,
+                days: scaledDays,
+                units: 1
+            });
+        };
+
+        sub("1. Substructure", "Excavation & Concrete Foundations", 0.15, 6);
+        sub("2. Superstructure", "Masonry Shell Construction", 0.40, 10);
+        sub("3. Roofing", "Roofing Structure & Finish", 0.20, 6);
+        sub("4. Internal", "1st/2nd Fix, Electrics & Plaster", 0.25, 8);
+        render();
+    }
+
+    function addStructuralWork() {
+        const span = parseFloat(document.getElementById('steelSpan').value);
+        pushToStage("Structural", { id: Math.random().toString(36).substr(2,9), desc: `Steel RSJ Install`, matCost: span * 220, opDayRate: 180, ops: 3, days: 1, units: 1 });
+    }
+
+    function addWindows() {
+        const qty = parseInt(document.getElementById('winQty').value) || 1;
+        pushToStage("Fenestration", { id: Math.random().toString(36).substr(2,9), desc: `Window Install`, matCost: 550, opDayRate: 160, ops: 2, days: 1, units: qty });
+    }
+
+    function addBifold() {
+        const size = document.getElementById('biSize').value;
+        pushToStage("Fenestration", { id: Math.random().toString(36).substr(2,9), desc: `Bifold: ${size}`, matCost: 3200, opDayRate: 180, ops: 3, days: 1, units: 1 });
+    }
+
+    function addRoofing() {
+        const type = document.getElementById('roofTypeSelect').value;
+        const area = parseFloat(document.getElementById('roofM2').value) || 0;
+        pushToStage("Roofing", { id: Math.random().toString(36).substr(2,9), desc: `Roof: ${type}`, matCost: area * 95, opDayRate: 200, ops: 2, days: Math.ceil(area / 10), units: 1 });
+    }
+
+    function updateVal(stage, id, f, v) { projectStages[stage].find(i => i.id === id)[f] = parseFloat(v) || 0; render(); }
+    function pushToStage(stage, item) { if (!projectStages[stage]) projectStages[stage] = []; projectStages[stage].push(item); render(); }
+    function deleteLine(stage, id) { projectStages[stage] = projectStages[stage].filter(i => i.id !== id); render(); }
+    function toggleBreakdown(id) { const el = document.getElementById('breakdown-' + id); el.style.display = el.style.display === 'block' ? 'none' : 'block'; }
+
+    function render() {
+        const display = document.getElementById('quoteDisplay');
+        display.innerHTML = '';
+        let baseTotal = 0; let totalDays = 0;
+        Object.keys(projectStages).sort().forEach(stage => {
+            if (projectStages[stage].length === 0) return;
+            let sTotal = 0; let rows = '';
+            projectStages[stage].forEach(item => {
+                const lineTotal = (item.matCost + (item.opDayRate * item.ops * item.days)) * item.units;
+                sTotal += lineTotal; baseTotal += lineTotal; totalDays += (item.days * item.units);
+                rows += `<tr class="item-row-main" onclick="toggleBreakdown('${item.id}')">
+                    <td class="td-desc">${item.desc}</td>
+                    <td class="td-prog">${item.ops} Ops / ${item.days} Days x ${item.units} Units</td>
+                    <td class="td-price">£${lineTotal.toLocaleString()}</td>
+                    <td style="width:40px"><button class="del-btn" onclick="event.stopPropagation(); deleteLine('${stage}','${item.id}')">×</button></td>
+                </tr>
+                <tr><td colspan="4" style="padding:0"><div class="sub-breakdown-area" id="breakdown-${item.id}"><div class="sub-grid">
+                    <div class="sub-input-group"><label>Material (£)</label><input type="number" class="sub-field" value="${item.matCost}" onchange="updateVal('${stage}','${item.id}','matCost',this.value)"></div>
+                    <div class="sub-input-group"><label>Day Rate (£)</label><input type="number" class="sub-field" value="${item.opDayRate}" onchange="updateVal('${stage}','${item.id}','opDayRate',this.value)"></div>
+                    <div class="sub-input-group"><label>Ops</label><input type="number" class="sub-field" value="${item.ops}" onchange="updateVal('${stage}','${item.id}','ops',this.value)"></div>
+                    <div class="sub-input-group"><label>Days</label><input type="number" class="sub-field" value="${item.days}" onchange="updateVal('${stage}','${item.id}','days',this.value)"></div>
+                    <div class="sub-input-group"><label>Units</label><input type="number" class="sub-field" value="${item.units}" onchange="updateVal('${stage}','${item.id}','units',this.value)"></div>
+                </div></div></td></tr>`;
+            });
+            display.innerHTML += `<div class="stage-container"><div class="stage-header"><span>${stage}</span><span>£${sTotal.toLocaleString()}</span></div><table class="item-table">${rows}</table></div>`;
+        });
+        const markup = (parseFloat(document.getElementById('markupInput').value) || 0) / 100;
+        const subTotalWithMarkup = baseTotal * (1 + markup);
+        const vat = document.getElementById('vatToggle').value === 'yes' ? subTotalWithMarkup * 1.2 : subTotalWithMarkup;
+        document.getElementById('grandTotal').innerText = `£${vat.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        document.getElementById('timelineDisplay').innerText = `Est: ${totalDays} Labour Days`;
+    }
+
+    function updateLibrary() { const type = document.getElementById('inputType').value; const sel = document.getElementById('librarySelect'); sel.innerHTML = '<option value="">-- Browse --</option>'; libraries[type].forEach(i => sel.innerHTML += `<option value="${i[1]}">${i[0]} (£${i[1]})</option>`); }
+    function applyLibraryItem() { const s = document.getElementById('librarySelect'); if(!s.value) return; const type = document.getElementById('inputType').value; pushToStage("Manual Items", { id: Math.random().toString(36).substr(2,9), desc: s.options[s.selectedIndex].text.split(' (£')[0], units: 1, matCost: type !== 'Labour' ? parseFloat(s.value) : 0, opDayRate: type === 'Labour' ? parseFloat(s.value) : 0, ops: 1, days: 1 }); }
+    function addItem() { pushToStage("Manual Items", { id: Math.random().toString(36).substr(2,9), desc: "Manual Line", units: 1, matCost: 0, opDayRate: 0, ops: 1, days: 1 }); }
+
+    function emailWWM(type) {
+        const custName = document.getElementById('custName').value || "Valued Client";
+        const projAddr = document.getElementById('projAddr').value || "Not Specified";
+        const grandTotal = document.getElementById('grandTotal').innerText;
+        const estDays = document.getElementById('timelineDisplay').innerText;
+
+        let breakdownText = `PROJECT QUOTE: ${custName}\n`;
+        breakdownText += `SITE ADDRESS: ${projAddr}\n`;
+        breakdownText += `-------------------------------------------\n\n`;
+
+        Object.keys(projectStages).forEach(stage => {
+            if (projectStages[stage].length === 0) return;
+            breakdownText += `STAGE: ${stage.toUpperCase()}\n`;
+           
+            projectStages[stage].forEach(item => {
+                const cost = (item.matCost + (item.opDayRate * item.ops * item.days)) * item.units;
+                breakdownText += `- ${item.desc}: Total ${item.units} unit(s). Work involves ${item.ops} operative(s) for ${item.days} day(s). (Subtotal: £${cost.toLocaleString()})\n`;
+            });
+            breakdownText += `\n`;
+        });
+
+        breakdownText += `-------------------------------------------\n`;
+        breakdownText += `PROJECT SUMMARY:\n`;
+        breakdownText += `${estDays}\n`;
+        breakdownText += `TOTAL ESTIMATED PRICE: ${grandTotal}\n`;
+       
+        const subject = `Construction Quote Analysis - ${custName}`;
+        window.location.href = `mailto:${adminEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(breakdownText)}`;
+    }
+
+    function generatePDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+       
+        const bizName = document.getElementById('bizName').value || "IQ ENGINE ESTIMATE";
+        const custName = document.getElementById('custName').value || "Client";
+        const grandTotal = document.getElementById('grandTotal').innerText;
+
+        doc.setFontSize(22);
+        doc.setTextColor(15, 23, 42);
+        doc.text(bizName, 14, 25);
+       
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Project Quote for: ${custName}`, 14, 35);
+        doc.text(`Site Location: ${document.getElementById('projAddr').value || 'Not Provided'}`, 14, 41);
+        doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 47);
+
+        let finalY = 55;
+
+        Object.keys(projectStages).forEach(stage => {
+            if (projectStages[stage].length === 0) return;
+
+            const tableRows = projectStages[stage].map(item => [
+                item.desc,
+                `${item.ops} Ops / ${item.days} Days`,
+                item.units,
+                `£${((item.matCost + (item.opDayRate * item.ops * item.days)) * item.units).toLocaleString()}`
+            ]);
+
+            doc.autoTable({
+                startY: finalY,
+                head: [[stage, 'Labour Detail', 'Qty', 'Line Total']],
+                body: tableRows,
+                theme: 'striped',
+                headStyles: { fillColor: [15, 23, 42], fontSize: 10 },
+                margin: { left: 14, right: 14 }
+            });
+
+            finalY = doc.lastAutoTable.finalY + 10;
+        });
+
+        doc.setFontSize(16);
+        doc.setTextColor(37, 99, 235);
+        doc.text(`GRAND TOTAL: ${grandTotal}`, 14, finalY + 10);
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139);
+        doc.text(document.getElementById('timelineDisplay').innerText, 14, finalY + 18);
+
+        doc.save(`${custName.replace(/\s+/g, '_')}_Quote.pdf`);
+    }
+
+    updateLibrary();
+    
+    // Initialize offline status
+    if (!navigator.onLine) {
+        document.getElementById('offlineIndicator').classList.add('show');
+    }
+</script>
+</body>
+</html>
+{
+  "name": "IQ Engine",
+  "short_name": "IQ Engine",
+  "description": "Professional Construction Quote Estimator",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%232563eb%22>🏗️</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%232563eb%22>🏗️</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "orientation": "portrait-primary",
+  "scope": "/"
+}
+const CACHE_NAME = 'iq-engine-v1';
+const urlsToCache = [
+  '/',
+  './index.html',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js'
+];
+
+// Install service worker
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => {
+        console.log('Opened cache');
+        return cache.addAll(urlsToCache);
+      })
+  );
+});
+
+// Fetch from cache when offline
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request)
+      .then(response => {
+        // Cache hit - return response
+        if (response) {
+          return response;
+        }
+        
+        // Clone the request
+        const fetchRequest = event.request.clone();
+        
+        return fetch(fetchRequest).then(response => {
+          // Check if valid response
+          if (!response || response.status !== 200 || response.type !== 'basic') {
+            return response;
+          }
+          
+          // Clone the response
+          const responseToCache = response.clone();
+          
+          caches.open(CACHE_NAME)
+            .then(cache => {
+              cache.put(event.request, responseToCache);
+            });
+            
+          return response;
+        }).catch(() => {
+          // If fetch fails and request is for a page, return cached page
+          if (event.request.mode === 'navigate') {
+            return caches.match('/');
+          }
+        });
+      })
+  );
+});
+
+// Clean up old caches
+self.addEventListener('activate', event => {
+  const cacheWhitelist = [CACHE_NAME];
+  
+  event.waitUntil(
+    caches.keys().then(cacheNames => {
+      return Promise.all(
+        cacheNames.map(cacheName => {
+          if (cacheWhitelist.indexOf(cacheName) === -1) {
+            return caches.delete(cacheName);
+          }
+        })
+      );
+    })
+  );
+});
